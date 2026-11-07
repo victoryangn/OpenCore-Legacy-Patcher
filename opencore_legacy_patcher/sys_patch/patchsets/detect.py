@@ -534,6 +534,21 @@ class HardwarePatchsetDetection:
                 continue
             patches.update(item.patches())
 
+        # 'Monterey OpenCL' and 'Big Sur OpenCL' both MERGE the same target:
+        # /System/Library/Frameworks/OpenCL.framework
+        # Intel Ivy Bridge is the only patchset that chains 'Big Sur OpenCL',
+        # and it chains 'Monterey OpenCL' right before it. Other GPU patchsets
+        # (including Nvidia Kepler, which used to chain 'Big Sur OpenCL' too)
+        # only chain 'Monterey OpenCL', and may re-add that key later in the
+        # loop (e.g. Ivy Bridge + Kepler). Both keys are still present at the
+        # end, with 'Big Sur OpenCL' landing after 'Monterey OpenCL', and
+        # MERGE installs (rsync) let the later entry win — so the Monterey
+        # payload is overwritten in full on Ventura and newer.
+        # Drop the shadowed entry so we skip the redundant framework copy
+        # and the recorded patch state reflects what actually lands on disk.
+        if "Big Sur OpenCL" in patches and "Monterey OpenCL" in patches:
+            del patches["Monterey OpenCL"]
+
         _cant_patch = not self._can_patch(requirements)
 
         requirements[HardwarePatchsetValidation.PATCHING_NOT_POSSIBLE]   = _cant_patch
